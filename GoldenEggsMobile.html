@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="theme-color" content="#204b32"><title>Golden Eggs</title>
+<style>
+:root{--g:#204b32;--gold:#e7b94d;--bg:#f5f5ef;--red:#a33b31}*{box-sizing:border-box}
+body{margin:0;background:var(--bg);font:16px system-ui,-apple-system,sans-serif;color:#202820}
+header{background:var(--g);color:#fff;padding:22px 18px 18px;border-radius:0 0 22px 22px}
+header h1{margin:0;font-size:25px}header p{margin:4px 0 0;color:#d9e6da;font-size:13px}
+main{max-width:720px;margin:auto;padding:14px}.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.card{background:#fff;padding:15px;border-radius:15px;margin:10px 0;box-shadow:0 2px 10px #00000009}
+.stat small{color:#687268}.stat strong{display:block;font-size:25px;color:var(--g);margin:4px 0}
+nav{display:flex;gap:7px;overflow:auto;padding:7px 0 10px;position:sticky;top:0;background:var(--bg);z-index:2}
+nav button{white-space:nowrap;background:#e3e6dc;color:#263329}button{border:0;border-radius:10px;padding:11px 14px;background:var(--g);color:white;font-weight:650;font-size:14px}
+nav button.active{background:var(--g);color:white}
+input,select{width:100%;padding:12px;border:1px solid #d7dbd1;border-radius:9px;background:#fff;font:inherit;margin:5px 0 12px}
+label{font-size:13px;font-weight:650}.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.row button{padding:8px 10px}.muted{font-size:13px;color:#6c756b}.item{padding:11px 0;border-top:1px solid #edf0e9}
+.pill{font-size:12px;color:#855d10;background:#fff1c9;padding:4px 8px;border-radius:20px}
+.red{background:var(--red)}.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+h3{margin:0 0 12px;font-size:17px}.empty{color:#7b8379;font-size:14px;padding:10px 0}
+table{width:100%;border-collapse:collapse}td{padding:9px 2px;border-bottom:1px solid #eee;font-size:14px}td:last-child{text-align:right;font-weight:650}
+.full{width:100%}.gold{color:#9c7013}
+</style></head><body>
+<header><h1>🥚 GOLDEN EGGS</h1><p>Stock • Expenses • Profit manager</p></header>
+<main>
+<div class="stats">
+ <div class="card stat"><small>Available stock</small><strong id="stock">0</strong><small>eggs</small></div>
+ <div class="card stat"><small>Today's sales</small><strong id="sales">₹0</strong><small>revenue</small></div>
+ <div class="card stat"><small>Today's expenses</small><strong id="expense">₹0</strong><small>expenses</small></div>
+ <div class="card stat"><small>Today's net profit</small><strong id="profit">₹0</strong><small>estimated</small></div>
+</div>
+<nav id="nav"></nav><section id="screen"></section>
+<p class="muted">Tray size: 30 eggs. Profit is estimated from recorded purchase costs minus expenses. Data stays on this device; export backups regularly.</p>
+</main>
+<script>
+const $=s=>document.querySelector(s), today=()=>new Date().toLocaleDateString('en-CA');
+let data;try{data=JSON.parse(localStorage.geManager||'null')}catch(e){}
+data=data||{batches:[],sales:[],expenses:[],purchases:[]};let tab='Dashboard';
+const cash=n=>'₹'+(Number(n)||0).toFixed(2), totalStock=()=>data.batches.reduce((a,b)=>a+b.qty,0);
+const sum=(arr,key)=>arr.reduce((a,x)=>a+(+x[key]||0),0);
+function persist(){localStorage.geManager=JSON.stringify(data);draw()}
+function field(label,id,type='text',value=''){return `<label>${label}</label><input id="${id}" type="${type}" value="${value}" placeholder="${label}">`}
+function val(id){return $('#'+id).value.trim()}
+function draw(){
+ const td=today(),ts=data.sales.filter(x=>x.date===td),te=data.expenses.filter(x=>x.date===td);
+ const rev=sum(ts,'revenue'),cost=sum(ts,'cost'),exp=sum(te,'amount');
+ $('#stock').textContent=totalStock().toLocaleString();$('#sales').textContent=cash(rev);
+ $('#expense').textContent=cash(exp);$('#profit').textContent=cash(rev-cost-exp);
+ const tabs=['Dashboard','Stock','Sales','Purchases','Expenses','Reports'];
+ $('#nav').innerHTML=tabs.map(x=>`<button class="${x===tab?'active':''}" onclick="tab='${x}';draw()">${x}</button>`).join('');
+ let out='';
+ if(tab==='Dashboard')out=`<div class="card"><h3>Business overview</h3><p>Use the tabs to add stock, record sales and track your expenses.</p><div class="row"><span>All-time sales</span><b>${cash(sum(data.sales,'revenue'))}</b></div><div class="row"><span>All-time expenses</span><b>${cash(sum(data.expenses,'amount'))}</b></div></div><div class="card"><h3>Low stock</h3>${data.batches.filter(x=>x.qty<60).length?data.batches.filter(x=>x.qty<60).map(x=>`<div class="item row"><span>${x.name}</span><span class="pill">${x.qty} eggs left</span></div>`).join(''):'<p class="empty">No low-stock batches.</p>'}</div>`;
+ if(tab==='Stock')out=`<div class="card"><h3>Add stock</h3>${field('Egg type / batch name','bname')}${field('Quantity in eggs','bqty','number')}${field('Purchase cost per egg (₹)','bcost','number','0')}<button onclick="addBatch()">Add stock</button></div><div class="card"><h3>Current stock</h3>${data.batches.map((b,i)=>`<div class="item row"><span><b>${b.name}</b><br><small class="muted">Cost ${cash(b.unitCost)} / egg</small></span><b>${b.qty} eggs</b></div>`).join('')||'<p class="empty">No stock recorded yet.</p>'}</div>`;
+ if(tab==='Sales')out=`<div class="card"><h3>Record sale</h3>${field('Customer (optional)','customer')}${field('Quantity','sqty','number','1')}<label>Sell quantity as</label><select id="unit"><option value="egg">Individual eggs</option><option value="tray">Trays (30 eggs)</option></select>${field('Selling price per egg (₹)','sprice','number','8')}<button onclick="addSale()">Save sale</button></div><div class="card"><h3>Recent sales</h3>${data.sales.slice().reverse().slice(0,20).map(x=>`<div class="item row"><span>${x.date} · ${x.customer||'Walk-in'}<br><small class="muted">${x.qty} eggs sold</small></span><b>${cash(x.revenue)}</b></div>`).join('')||'<p class="empty">No sales yet.</p>'}</div>`;
+ if(tab==='Purchases')out=`<div class="card"><h3>Record purchase</h3>${field('Supplier / batch','supplier')}${field('Quantity purchased (eggs)','pqty','number')}${field('Total purchase amount (₹)','pcost','number')}<button onclick="purchase()">Save purchase & add to stock</button></div><div class="card"><h3>Purchase history</h3>${data.purchases.slice().reverse().map(x=>`<div class="item row"><span>${x.date} · ${x.supplier||'Supplier'}<br><small class="muted">${x.qty} eggs</small></span><b>${cash(x.amount)}</b></div>`).join('')||'<p class="empty">No purchases yet.</p>'}</div>`;
+ if(tab==='Expenses')out=`<div class="card"><h3>Add expense</h3><label>Expense category</label><select id="category"><option>Transport</option><option>Staff</option><option>Electricity</option><option>Packaging</option><option>Rent</option><option>Other</option></select>${field('Description','edesc')}${field('Amount (₹)','eamount','number')}<button onclick="addExpense()">Save expense</button></div><div class="card"><h3>Expense history</h3>${data.expenses.slice().reverse().map(x=>`<div class="item row"><span>${x.date} · ${x.category}<br><small class="muted">${x.desc}</small></span><b>${cash(x.amount)}</b></div>`).join('')||'<p class="empty">No expenses yet.</p>'}</div>`;
+ if(tab==='Reports'){let revenue=sum(data.sales,'revenue'),cogs=sum(data.sales,'cost'),expenses=sum(data.expenses,'amount');out=`<div class="card"><h3>Business report</h3><table><tr><td>Total sales</td><td>${cash(revenue)}</td></tr><tr><td>Cost of eggs sold</td><td>${cash(cogs)}</td></tr><tr><td>Gross profit</td><td>${cash(revenue-cogs)}</td></tr><tr><td>Total expenses</td><td>${cash(expenses)}</td></tr><tr><td><b>Net profit (estimated)</b></td><td><b>${cash(revenue-cogs-expenses)}</b></td></tr><tr><td>Current stock</td><td>${totalStock()} eggs</td></tr></table><button onclick="backup()">Download data backup</button></div>`}
+ $('#screen').innerHTML=out;
+}
+function addBatch(){let name=val('bname'),qty=+val('bqty'),cost=+val('bcost');if(!name||qty<=0||cost<0)return alert('Enter valid stock details.');data.batches.push({name,qty,unitCost:cost});persist()}
+function addSale(){let qty=+val('sqty')*($('#unit').value==='tray'?30:1),price=+val('sprice'),customer=val('customer');if(qty<=0||price<0)return alert('Enter valid sale details.');if(qty>totalStock())return alert('Not enough stock available.');let remain=qty,cost=0;for(let b of data.batches){let take=Math.min(remain,b.qty);cost+=take*b.unitCost;b.qty-=take;remain-=take;if(!remain)break;}data.sales.push({date:today(),qty,revenue:qty*price,cost,customer});persist()}
+function purchase(){let qty=+val('pqty'),amount=+val('pcost'),supplier=val('supplier');if(qty<=0||amount<0)return alert('Enter valid purchase details.');data.batches.push({name:supplier||'Egg purchase',qty,unitCost:amount/qty});data.purchases.push({date:today(),qty,amount,supplier});persist()}
+function addExpense(){let amount=+val('eamount'),desc=val('edesc'),category=$('#category').value;if(amount<=0)return alert('Enter a valid expense amount.');data.expenses.push({date:today(),amount,desc,category});persist()}
+function backup(){let blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='golden-eggs-backup.json';a.click();URL.revokeObjectURL(a.href)}
+draw();
+</script></body></html>
